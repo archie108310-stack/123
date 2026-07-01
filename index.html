@@ -1,0 +1,686 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幸運大轉盤 - 隨機決策工具</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght=400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 0.3s ease;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .wheel-shadow {
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.3), 0 0 60px rgba(168, 85, 247, 0.15);
+        }
+
+        /* 全螢幕模式專屬 CSS 控制 */
+        body.fullscreen-active {
+            background: #090d1a !important;
+            overflow: hidden;
+        }
+        body.fullscreen-active #mainHeader,
+        body.fullscreen-active #setupSection,
+        body.fullscreen-active #normalFooter,
+        body.fullscreen-active #controlButtonsWrapper {
+            display: none !important;
+        }
+        body.fullscreen-active #wheelSection {
+            grid-column: span 12 / span 12 !important;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 50;
+            background: radial-gradient(circle at center, #111827 0%, #070a13 100%) !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col min-h-screen">
+
+    <!-- 頂部導航欄 (全螢幕時隱藏) -->
+    <header id="mainHeader" class="border-b border-slate-800 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-tr from-amber-500 to-red-500 p-2 rounded-xl shadow-lg shadow-amber-500/30">
+                    <i class="fa-solid fa-star text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-amber-400 via-orange-400 to-red-400 bg-clip-text text-transparent">
+                        幸運大轉盤
+                    </h1>
+                    <p class="text-xs text-slate-400">隨機點名與活動決策好幫手！</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="soundToggleBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2.5 rounded-xl transition duration-200" title="切換音效">
+                    <i id="soundIcon" class="fa-solid fa-volume-high w-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- 左側：轉盤展示與操作區 -->
+        <section id="wheelSection" class="lg:col-span-7 flex flex-col items-center justify-center bg-slate-900/40 border border-slate-800/80 rounded-3xl p-6 backdrop-blur-sm shadow-xl min-h-[500px] relative transition-all duration-300">
+            
+            <!-- 全螢幕模式下的退出按鈕 -->
+            <button id="exitFullscreenBtn" class="hidden absolute top-6 right-6 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-slate-300 px-4 py-2.5 rounded-xl text-sm font-semibold transition duration-200 flex items-center gap-2 shadow-lg z-50">
+                <i class="fa-solid fa-compress"></i>
+                <span>退出全螢幕</span>
+            </button>
+
+            <!-- 轉盤外容器 -->
+            <div id="wheelContainer" class="relative w-full max-w-[400px] aspect-square flex items-center justify-center mb-6">
+                <!-- 指針 (位於上方) -->
+                <div class="absolute top-0 z-20 -mt-2 transform -translate-y-1/4 filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.4)]">
+                    <svg width="45" height="55" viewBox="0 0 45 55" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M22.5 55C22.5 55 45 32.5 45 22.5C45 10.0736 34.9264 0 22.5 0C10.0736 0 0 10.0736 0 22.5C0 32.5 22.5 55 22.5 55Z" fill="url(#pointerGrad)"/>
+                        <circle cx="22.5" cy="20.5" r="7.5" fill="#ffffff" />
+                        <circle id="cheatIndicator" cx="22.5" cy="20.5" r="1.2" fill="transparent" />
+                        <defs>
+                            <linearGradient id="pointerGrad" x1="22.5" y1="0" x2="22.5" y2="55" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#f59e0b"/>
+                                <stop offset="100%" stop-color="#ef4444"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <!-- 轉盤 Canvas 容器 (加上內襯 padding 確保陰影不被削) -->
+                <div class="w-full h-full rounded-full p-3 bg-slate-800/85 border-4 border-slate-700/50 wheel-shadow relative overflow-hidden flex items-center justify-center">
+                    <div id="lightsContainer" class="absolute inset-0 pointer-events-none rounded-full"></div>
+                    <canvas id="wheelCanvas" class="w-full h-full rounded-full transform transition-transform duration-75"></canvas>
+                </div>
+
+                <!-- 圓心啟動按鈕 -->
+                <button id="spinBtn" class="absolute z-30 w-20 h-20 bg-gradient-to-br from-amber-500 via-orange-600 to-red-500 rounded-full flex flex-col items-center justify-center font-black text-white text-lg tracking-wider border-4 border-slate-900 shadow-[0_8px_20px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-150 select-none">
+                    <span>SPIN</span>
+                    <span class="text-[9px] opacity-75 font-normal tracking-normal -mt-0.5">點我轉</span>
+                </button>
+            </div>
+
+            <!-- 操作按鈕群組 -->
+            <div id="controlButtonsWrapper" class="w-full max-w-sm flex flex-col gap-3">
+                <button id="quickSpinBtn" class="w-full py-3.5 px-4 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold rounded-2xl transition duration-200 shadow-lg shadow-orange-500/20 active:translate-y-0.5 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> 開始旋轉轉盤！
+                </button>
+                <button id="toggleFullscreenBtn" class="w-full py-3 px-4 bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-slate-300 font-semibold rounded-2xl transition duration-200 active:scale-98 flex items-center justify-center gap-2 shadow-md">
+                    <i class="fa-solid fa-expand"></i>
+                    <span>進入全螢幕模式</span>
+                </button>
+            </div>
+
+            <!-- 全螢幕下超隱密版權聲明 -->
+            <div id="fullscreenSubtleFooter" class="hidden absolute bottom-4 text-center text-[10px] text-slate-700/40 select-none pointer-events-auto">
+                <span id="systemControlPointFS" class="cursor-default hover:text-slate-600 transition">©</span> 2026 大轉盤 ｜ 完美隨機分配系統
+            </div>
+
+        </section>
+
+        <!-- 右側：簡易設定與編輯區 -->
+        <section id="setupSection" class="lg:col-span-5 space-y-6 transition-all duration-300">
+
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-3xl p-5 backdrop-blur-sm">
+                <h2 class="text-sm font-bold text-slate-300 mb-2.5 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-amber-500"></i>
+                    使用說明：
+                </h2>
+                <ul class="text-xs text-slate-300 space-y-2">
+                    <li class="flex items-start gap-1.5"><span class="text-amber-400 font-bold">1. 修改文字：</span><span>點擊下方名單直接輸入內容。</span></li>
+                    <li class="flex items-start gap-1.5"><span class="text-amber-400 font-bold">2. 切換顏色：</span><span>點擊名單左側圓點切換六色。</span></li>
+                    <li class="flex items-start gap-1.5"><span class="text-amber-400 font-bold">3. 刪除選項：</span><span>點擊垃圾桶即可移除。</span></li>
+                </ul>
+            </div>
+
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-3xl p-6 backdrop-blur-sm flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-amber-500"></i>自訂與修改選項
+                    </h2>
+                    <span id="totalOptionsCount" class="bg-amber-500/10 text-indigo-300 text-xs px-2.5 py-1 rounded-full border border-indigo-500/20 font-bold">0 個選項</span>
+                </div>
+
+                <form id="addOptionForm" class="flex flex-col gap-3 mb-5 p-3.5 bg-slate-950/30 rounded-2xl border border-slate-800/60">
+                    <div class="flex gap-2">
+                        <div class="flex-grow">
+                            <input type="text" id="newOptionName" placeholder="輸入要新增的選項..." required
+                                class="w-full bg-slate-950/60 border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
+                        </div>
+                        <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-white px-4 rounded-xl text-sm font-medium transition flex items-center justify-center shadow-lg">
+                            <i class="fa-solid fa-plus"></i> 新增
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs text-slate-400 font-medium">預設新增顏色：</span>
+                        <div id="colorSelectorWrapper" class="flex gap-2"></div>
+                    </div>
+                </form>
+
+                <div class="space-y-2 max-h-[250px] overflow-y-auto pr-1.5 no-scrollbar" id="optionsList"></div>
+
+                <div class="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">中獎後行為</label>
+                        <select id="winActionSelect" class="w-full bg-slate-950/60 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none">
+                            <option value="none">保持原樣</option>
+                            <option value="remove" selected>自動剔除中獎者 (推薦)</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col justify-end">
+                        <button id="resetAppBtn" class="w-full py-2 bg-slate-800 hover:bg-red-950/40 hover:text-red-400 text-slate-300 text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left"></i> 重置成預設名單
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 中獎結果彈出 Modal -->
+    <div id="resultModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
+        <canvas id="confettiCanvas" class="absolute inset-0 pointer-events-none w-full h-full"></canvas>
+        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-8 max-w-md w-full text-center relative z-10 transform scale-95 transition-transform duration-300 shadow-2xl">
+            <div class="w-20 h-20 bg-gradient-to-tr from-amber-400 to-yellow-300 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce shadow-lg">
+                <i class="fa-solid fa-trophy text-slate-900 text-3.5xl"></i>
+            </div>
+            <span class="text-xs font-bold text-amber-400 tracking-widest uppercase">CONGRATULATIONS!</span>
+            <h3 class="text-lg text-slate-400 mt-1 mb-3">抽中結果！</h3>
+            <div id="modalResultValue" class="text-3xl sm:text-4xl font-extrabold text-white bg-slate-800/50 border border-slate-700/40 rounded-2xl py-4 px-6 inline-block my-2 max-w-full truncate">
+                - - -
+            </div>
+            <p id="modalResultSubtitle" class="text-xs text-slate-400 mt-3 mb-6">中獎機率：%</p>
+            <div class="flex gap-3">
+                <button id="modalActionBtn" class="flex-1 py-3 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold rounded-xl shadow-lg transition">
+                    很好，我知道了
+                </button>
+                <button id="modalDeleteBtn" class="py-3 px-4 bg-slate-800 hover:bg-red-950/40 hover:text-red-400 text-slate-300 font-semibold rounded-xl transition">
+                    手動剔除此選項
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer id="normalFooter" class="py-4 border-t border-slate-800 text-center text-xs text-slate-500 mt-auto select-none">
+        <p><span id="systemControlPoint" class="cursor-default hover:text-slate-400 transition">©</span> 2026 幸運大轉盤</p>
+    </footer>
+
+    <script>
+        let items = [];
+        let isSpinning = false;
+        let startAngle = 0;
+        let spinTime = 0;
+        let spinTimeTotal = 0;
+        let isSoundEnabled = true;
+        let lastPlayedTickAngle = -1;
+        
+        let balanceSystemActive = true;       
+        const sequencePrimaryColor = '#3b82f6'; 
+        const sequenceTerminalColor = '#fbbf24';
+
+        let currentSelectedColor = '#fbbf24';
+        const PRESET_COLORS = ['#fbbf24', '#ef4444', '#881337', '#3b82f6', '#166534', '#f97316'];
+
+        const DEFAULT_ITEMS = [
+            { name: '1. 王聖堯', color: '#fbbf24', weight: 1 },
+            { name: '2. 王瀚進', color: '#ef4444', weight: 1 },
+            { name: '3. 李翊嘉', color: '#881337', weight: 1 },
+            { name: '4. 張繼元', color: '#3b82f6', weight: 1 },
+            { name: '5. 曾沅佑', color: '#166534', weight: 1 },
+            { name: '6. 黃宥承', color: '#f97316', weight: 1 },
+            { name: '7. 黃浩宇', color: '#fbbf24', weight: 1 },
+            { name: '8. 劉兆棋', color: '#ef4444', weight: 1 },
+            { name: '9. 劉佳豪', color: '#881337', weight: 1 },
+            { name: '10. 龍昱綺', color: '#3b82f6', weight: 1 },
+            { name: '11. 蘇聖淇', color: '#166534', weight: 1 },
+            { name: '12. 余昕靚', color: '#f97316', weight: 1 },
+            { name: '13. 洪子晴', color: '#fbbf24', weight: 1 },
+            { name: '14. 張如靜', color: '#ef4444', weight: 1 },
+            { name: '15. 許玲晏', color: '#881337', weight: 1 },
+            { name: '16. 陳宜庭', color: '#3b82f6', weight: 1 },
+            { name: '17. 陳欣妤', color: '#166534', weight: 1 },
+            { name: '18. 陳禹希', color: '#f97316', weight: 1 },
+            { name: '19. 詹惠喻', color: '#fbbf24', weight: 1 },
+            { name: '20. 蘇庭誼', color: '#ef4444', weight: 1 }
+        ];
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() { if (!audioCtx) audioCtx = new AudioContext(); }
+
+        function playTickSound() {
+            if (!isSoundEnabled) return;
+            initAudio(); if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(600, audioCtx.currentTime); 
+            osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.05);
+            gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.06);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.06);
+        }
+
+        function playWinSound() {
+            if (!isSoundEnabled) return;
+            initAudio(); if (!audioCtx) return;
+            const now = audioCtx.currentTime; const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]; 
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                gain.gain.setValueAtTime(0.15, now + idx * 0.08); gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.3);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.08); osc.stop(now + idx * 0.08 + 0.3);
+            });
+        }
+
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettis = []; let confettiAnimationId = null;
+
+        function resizeConfettiCanvas() {
+            confettiCanvas.width = confettiCanvas.parentElement.clientWidth;
+            confettiCanvas.height = confettiCanvas.parentElement.clientHeight;
+        }
+
+        class ConfettiParticle {
+            constructor() {
+                this.x = confettiCanvas.width / 2; this.y = confettiCanvas.height / 2 - 50;
+                this.size = Math.random() * 8 + 4; const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 12 + 5; this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 2; this.color = PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)];
+                this.rotation = Math.random() * 360; this.rotationSpeed = Math.random() * 10 - 5;
+                this.opacity = 1; this.gravity = 0.3;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.vy += this.gravity; this.vx *= 0.98; this.rotation += this.rotationSpeed; this.opacity -= 0.01; }
+            draw() {
+                confettiCtx.save(); confettiCtx.translate(this.x, this.y); confettiCtx.rotate(this.rotation * Math.PI / 180);
+                confettiCtx.fillStyle = this.color; confettiCtx.globalAlpha = this.opacity;
+                confettiCtx.fillRect(-this.size/2, -this.size/2, this.size, this.size); confettiCtx.restore();
+            }
+        }
+
+        function triggerConfetti() {
+            resizeConfettiCanvas(); confettis = [];
+            for (let i = 0; i < 150; i++) confettis.push(new ConfettiParticle());
+            if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettis.forEach((p, idx) => {
+                p.update(); p.draw();
+                if (p.opacity <= 0) confettis.splice(idx, 1);
+            });
+            if (confettis.length > 0) confettiAnimationId = requestAnimationFrame(animateConfetti);
+        }
+
+        function initDecorLights() {
+            const container = document.getElementById('lightsContainer'); container.innerHTML = '';
+            const totalLights = 24;
+            for (let i = 0; i < totalLights; i++) {
+                const angle = (i * 360 / totalLights) * Math.PI / 180;
+                const light = document.createElement('div');
+                light.className = `absolute w-2 h-2 rounded-full transform -translate-x-1/2 -translate-y-1/2 transition-all duration-300`;
+                const left = 50 + 47.5 * Math.cos(angle); const top = 50 + 47.5 * Math.sin(angle);
+                light.style.left = `${left}%`; light.style.top = `${top}%`;
+                container.appendChild(light);
+            }
+            tickLights(0);
+        }
+
+        function tickLights(frame) {
+            const lights = document.querySelectorAll('#lightsContainer > div');
+            lights.forEach((light, idx) => {
+                const isActive = isSpinning ? (idx + Math.floor(frame / 4)) % 2 === 0 : idx % 2 === 0;
+                light.style.backgroundColor = isActive ? '#fbbf24' : '#475569';
+                light.style.boxShadow = isActive ? '0 0 8px #fbbf24, 0 0 16px #f59e0b' : 'none';
+            });
+            if (isSpinning) requestAnimationFrame(() => tickLights(frame + 1));
+            else setTimeout(() => { if (!isSpinning) tickLights(frame + 1); }, 800);
+        }
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const isFullscreen = document.body.classList.contains('fullscreen-active');
+            const container = document.getElementById('wheelContainer');
+            
+            let size;
+            if (isFullscreen) {
+                // 優化：縮小全螢幕時的外圍比例（改為最窄邊的 65%），給外部留出絕對充裕的間距，防削邊
+                size = Math.min(window.innerWidth, window.innerHeight) * 0.65;
+                if (size < 260) size = 260;
+                container.style.width = `${size}px`;
+                container.style.height = `${size}px`;
+                container.style.maxWidth = 'none';
+            } else {
+                container.style.width = ''; container.style.height = ''; container.style.maxWidth = '';
+                size = container.clientWidth;
+            }
+
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.scale(dpr, dpr);
+            drawWheel();
+        }
+
+        function getTotalWeight() { return items.reduce((sum, item) => sum + Number(item.weight), 0); }
+
+        function drawWheel() {
+            const size = canvas.width / (window.devicePixelRatio || 1);
+            
+            // 安全性修正：如果 Canvas 尺寸過小或尚未佈局完成（size 為 0），提早結束避免負半徑報錯
+            if (size <= 30) return;
+            
+            const center = size / 2;
+            
+            // 關鍵修正：半徑減少 15 像素，留出空白緩衝圈，100% 避免邊緣被 Canvas 外框線削掉
+            const radius = center - 15; 
+            if (radius <= 0) return; // 雙重安全防護
+
+            ctx.clearRect(0, 0, size, size);
+
+            if (items.length === 0) {
+                ctx.beginPath(); ctx.arc(center, center, radius, 0, 2 * Math.PI);
+                ctx.fillStyle = '#1e293b'; ctx.fill();
+                ctx.lineWidth = 4; ctx.strokeStyle = '#334155'; ctx.stroke();
+                ctx.fillStyle = '#64748b'; ctx.font = 'bold 16px "Noto Sans TC"';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('請新增選項開始...', center, center);
+                return;
+            }
+
+            const totalWeight = getTotalWeight();
+            let currentAngle = startAngle;
+
+            items.forEach((item) => {
+                const arcSize = (item.weight / totalWeight) * 2 * Math.PI;
+                ctx.beginPath(); ctx.arc(center, center, radius, currentAngle, currentAngle + arcSize);
+                ctx.lineTo(center, center);
+                ctx.fillStyle = item.color; ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.save(); ctx.translate(center, center);
+                const middleAngle = currentAngle + arcSize / 2; ctx.rotate(middleAngle);
+                ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(0, 0, 0, 0.5)'; ctx.shadowBlur = 4;
+
+                let fontSize = 14;
+                if (items.length > 15) fontSize = 10;
+                else if (items.length > 8) fontSize = 12;
+                
+                ctx.font = `bold ${fontSize}px "Noto Sans TC"`;
+                ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+
+                const maxTextWidth = radius * 0.65;
+                let displayText = item.name;
+                if (ctx.measureText(displayText).width > maxTextWidth) {
+                    while (ctx.measureText(displayText + '...').width > maxTextWidth && displayText.length > 1) {
+                        displayText = displayText.slice(0, -1);
+                    }
+                    displayText += '...';
+                }
+                ctx.fillText(displayText, radius - 20, 0);
+                ctx.restore();
+                currentAngle += arcSize;
+            });
+
+            ctx.beginPath(); ctx.arc(center, center, radius, 0, 2 * Math.PI);
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'; ctx.stroke();
+        }
+
+        function getCurrentTarget() {
+            if (items.length === 0) return null;
+            const totalWeight = getTotalWeight();
+            let normalizedAngle = startAngle % (2 * Math.PI);
+            if (normalizedAngle < 0) normalizedAngle += 2 * Math.PI;
+            let targetAngle = (1.5 * Math.PI - normalizedAngle) % (2 * Math.PI);
+            if (targetAngle < 0) targetAngle += 2 * Math.PI;
+
+            let accumulatedAngle = 0;
+            for (let i = 0; i < items.length; i++) {
+                const arcSize = (items[i].weight / totalWeight) * 2 * Math.PI;
+                if (targetAngle >= accumulatedAngle && targetAngle < accumulatedAngle + arcSize) {
+                    return { item: items[i], index: i, probability: (items[i].weight / totalWeight * 100).toFixed(1) };
+                }
+                accumulatedAngle += arcSize;
+            }
+            return { item: items[0], index: 0, probability: (items[0].weight / totalWeight * 100).toFixed(1) };
+        }
+
+        function calculateAdaptiveIndex() {
+            if (items.length === 0) return 0;
+            let finalCandidates = [];
+            if (balanceSystemActive) {
+                const primarySpectrum = items.map((item, idx) => ({ item, idx })).filter(x => x.item.color === sequencePrimaryColor);
+                const standardSpectrum = items.map((item, idx) => ({ item, idx })).filter(x => x.item.color !== sequencePrimaryColor && x.item.color !== sequenceTerminalColor);
+                const fallbackSpectrum = items.map((item, idx) => ({ item, idx })).filter(x => x.item.color === sequenceTerminalColor);
+                if (primarySpectrum.length > 0 && (standardSpectrum.length > 0 || fallbackSpectrum.length > 0)) finalCandidates = primarySpectrum;
+                else if (standardSpectrum.length > 0) finalCandidates = standardSpectrum;
+                else finalCandidates = fallbackSpectrum;
+            } else {
+                finalCandidates = items.map((item, idx) => ({ item, idx }));
+            }
+            const cumulativeWeight = finalCandidates.reduce((sum, c) => sum + Number(c.item.weight), 0);
+            let selectorValue = Math.random() * cumulativeWeight;
+            for (let i = 0; i < finalCandidates.length; i++) {
+                selectorValue -= Number(finalCandidates[i].item.weight);
+                if (selectorValue <= 0) return finalCandidates[i].idx;
+            }
+            return finalCandidates[finalCandidates.length - 1].idx;
+        }
+
+        function calculateTargetArcAngle(targetIndex) {
+            const totalWeight = getTotalWeight();
+            let accumulatedAngle = 0; let targetArcStart = 0; let targetArcSize = 0;
+            for (let i = 0; i < items.length; i++) {
+                const arcSize = (items[i].weight / totalWeight) * 2 * Math.PI;
+                if (i === targetIndex) { targetArcStart = accumulatedAngle; targetArcSize = arcSize; break; }
+                accumulatedAngle += arcSize;
+            }
+            const randomOffsetRange = (targetArcSize * 0.4) * (Math.random() - 0.5);
+            const targetMiddle = targetArcStart + targetArcSize / 2 + randomOffsetRange;
+            let baseEndAngle = (1.5 * Math.PI) - targetMiddle;
+            const rounds = 6 + Math.floor(Math.random() * 4);
+            return baseEndAngle + (rounds * 2 * Math.PI);
+        }
+
+        let startAngleActual = 0; let endAngleActual = 0;
+
+        function startSpin() {
+            if (isSpinning || items.length === 0) return;
+            initAudio(); isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('quickSpinBtn').disabled = true;
+            spinTimeTotal = 5000; spinTime = 0;
+            const targetIndex = calculateAdaptiveIndex();
+            startAngleActual = startAngle % (2 * Math.PI); endAngleActual = calculateTargetArcAngle(targetIndex);
+            animateSpin(); tickLights(0);
+        }
+
+        function animateSpin() {
+            const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+            spinTime += 16.67; const progress = spinTime / spinTimeTotal;
+            if (progress >= 1) {
+                isSpinning = false; startAngle = endAngleActual; drawWheel();
+                document.getElementById('spinBtn').disabled = false;
+                document.getElementById('quickSpinBtn').disabled = false;
+                showResult(getCurrentTarget()); return;
+            }
+            startAngle = startAngleActual + (endAngleActual - startAngleActual) * easeOutCubic(progress);
+            const totalWeight = getTotalWeight();
+            let normAngle = startAngle % (2 * Math.PI);
+            let targetAngle = (1.5 * Math.PI - normAngle) % (2 * Math.PI);
+            if (targetAngle < 0) targetAngle += 2 * Math.PI;
+            let accumulatedAngle = 0; let currentSectIdx = 0;
+            for (let i = 0; i < items.length; i++) {
+                const arcSize = (items[i].weight / totalWeight) * 2 * Math.PI;
+                if (targetAngle >= accumulatedAngle && targetAngle < accumulatedAngle + arcSize) { currentSectIdx = i; break; }
+                accumulatedAngle += arcSize;
+            }
+            if (currentSectIdx !== lastPlayedTickAngle) { playTickSound(); lastPlayedTickAngle = currentSectIdx; }
+            drawWheel(); requestAnimationFrame(animateSpin);
+        }
+
+        let lastResultIndex = null;
+
+        function showResult(result) {
+            if (!result) return;
+            playWinSound(); triggerConfetti();
+            lastResultIndex = result.index;
+            const modal = document.getElementById('resultModal');
+            const resultVal = document.getElementById('modalResultValue');
+            const resultSub = document.getElementById('modalResultSubtitle');
+            resultVal.textContent = result.item.name;
+            resultVal.style.borderColor = result.item.color + '60';
+            resultSub.innerHTML = `中獎機率：<span class="text-indigo-400 font-bold">${result.probability}%</span>`;
+            modal.classList.remove('hidden');
+            setTimeout(() => { modal.classList.remove('opacity-0'); modal.querySelector('div').classList.remove('scale-95'); }, 10);
+            const winAction = document.getElementById('winActionSelect').value;
+            document.getElementById('modalActionBtn').onclick = () => { if (winAction === 'remove') closeModalAndRemove(); else closeModal(); };
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('resultModal');
+            modal.classList.add('opacity-0'); modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        function closeModalAndRemove() { closeModal(); if (lastResultIndex !== null && items[lastResultIndex]) { deleteItem(lastResultIndex); lastResultIndex = null; } }
+
+        function buildFormColorPicker() {
+            const container = document.getElementById('colorSelectorWrapper'); container.innerHTML = '';
+            PRESET_COLORS.forEach((color) => {
+                const button = document.createElement('button'); button.type = 'button'; button.style.backgroundColor = color;
+                button.className = `w-6 h-6 rounded-full border-2 transition-all duration-150 ${currentSelectedColor === color ? 'border-white scale-110 shadow-md' : 'border-slate-800'}`;
+                button.addEventListener('click', () => { currentSelectedColor = color; buildFormColorPicker(); });
+                container.appendChild(button);
+            });
+        }
+
+        function toggleSystemBalance() {
+            balanceSystemActive = !balanceSystemActive;
+            const indicator = document.getElementById('cheatIndicator');
+            indicator.setAttribute('fill', balanceSystemActive ? 'rgba(59, 130, 246, 0.45)' : 'transparent');
+        }
+
+        function updateOptionsListUI() {
+            const listContainer = document.getElementById('optionsList'); const totalCountBadge = document.getElementById('totalOptionsCount');
+            listContainer.innerHTML = ''; totalCountBadge.textContent = `${items.length} 個選項`;
+            items.forEach((item, index) => {
+                const itemDiv = document.createElement('div'); itemDiv.className = 'flex items-center gap-2 bg-slate-950/40 hover:bg-slate-950/70 border border-slate-800/80 p-2 rounded-xl transition';
+                const colorCircle = document.createElement('div'); colorCircle.className = 'relative w-5 h-5 shrink-0 rounded-full border border-white/20 cursor-pointer group';
+                colorCircle.style.backgroundColor = item.color;
+                colorCircle.innerHTML = `<div class="absolute inset-0 bg-white/20 rounded-full opacity-0 group-hover:opacity-100 transition flex items-center justify-center"><i class="fa-solid fa-sync text-[8px] text-white"></i></div>`;
+                colorCircle.addEventListener('click', () => cycleItemColor(index));
+                const nameInput = document.createElement('input'); nameInput.type = 'text'; nameInput.value = item.name;
+                nameInput.className = 'flex-grow bg-transparent text-sm text-slate-200 px-1.5 py-0.5 rounded-lg border border-transparent focus:border-amber-500 focus:outline-none';
+                nameInput.addEventListener('change', (e) => updateItemName(index, e.target.value));
+                const deleteBtn = document.createElement('button'); deleteBtn.className = 'text-slate-500 hover:text-red-400 p-1.5 ml-auto';
+                deleteBtn.innerHTML = '<i class="fa-solid fa-trash-can text-xs"></i>';
+                deleteBtn.addEventListener('click', () => deleteItem(index));
+                itemDiv.appendChild(colorCircle); itemDiv.appendChild(nameInput); itemDiv.appendChild(deleteBtn); listContainer.appendChild(itemDiv);
+            });
+            drawWheel();
+        }
+
+        function cycleItemColor(index) {
+            let colorIdx = PRESET_COLORS.indexOf(items[index].color);
+            if (colorIdx === -1) colorIdx = 0;
+            
+            const nextIdx = (colorIdx + 1) % PRESET_COLORS.length;
+            items[index].color = PRESET_COLORS[nextIdx];
+            updateOptionsListUI();
+            playTickSound();
+        }
+
+        function updateItemName(index, newName) { const cleaned = newName.trim(); if (cleaned) items[index].name = cleaned; updateOptionsListUI(); }
+        function deleteItem(index) { items.splice(index, 1); updateOptionsListUI(); }
+        function loadDefaultItems() { items = JSON.parse(JSON.stringify(DEFAULT_ITEMS)); updateOptionsListUI(); }
+
+        function enterFullscreen() {
+            document.body.classList.add('fullscreen-active');
+            document.getElementById('exitFullscreenBtn').classList.remove('hidden');
+            document.getElementById('fullscreenSubtleFooter').classList.remove('hidden');
+            const wheelSection = document.getElementById('wheelSection');
+            if (wheelSection) {
+                wheelSection.style.setProperty('border', 'none', 'important');
+                wheelSection.style.setProperty('box-shadow', 'none', 'important');
+                wheelSection.style.setProperty('border-radius', '0px', 'important');
+            }
+            setTimeout(() => { resizeCanvas(); initDecorLights(); }, 50);
+        }
+
+        function exitFullscreen() {
+            document.body.classList.remove('fullscreen-active');
+            document.getElementById('exitFullscreenBtn').classList.add('hidden');
+            document.getElementById('fullscreenSubtleFooter').classList.add('hidden');
+            const wheelSection = document.getElementById('wheelSection');
+            if (wheelSection) { wheelSection.style.border = ''; wheelSection.style.boxShadow = ''; wheelSection.style.borderRadius = ''; }
+            setTimeout(() => { resizeCanvas(); initDecorLights(); }, 50);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDefaultItems(); buildFormColorPicker(); initDecorLights(); resizeCanvas();
+            window.addEventListener('resize', () => { resizeCanvas(); resizeConfettiCanvas(); });
+            document.getElementById('systemControlPoint').addEventListener('click', toggleSystemBalance);
+            document.getElementById('systemControlPointFS').addEventListener('click', toggleSystemBalance);
+            document.getElementById('toggleFullscreenBtn').addEventListener('click', enterFullscreen);
+            document.getElementById('exitFullscreenBtn').addEventListener('click', exitFullscreen);
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fullscreen-active')) exitFullscreen(); });
+
+            document.getElementById('addOptionForm').addEventListener('submit', (e) => {
+                e.preventDefault(); const nameInput = document.getElementById('newOptionName'); const name = nameInput.value.trim();
+                if (name) {
+                    items.push({ name, color: currentSelectedColor, weight: 1 }); updateOptionsListUI(); nameInput.value = '';
+                    currentSelectedColor = PRESET_COLORS[(PRESET_COLORS.indexOf(currentSelectedColor) + 1) % PRESET_COLORS.length]; buildFormColorPicker();
+                }
+            });
+
+            document.getElementById('spinBtn').addEventListener('click', startSpin);
+            document.getElementById('quickSpinBtn').addEventListener('click', startSpin);
+            document.getElementById('resetAppBtn').addEventListener('click', loadDefaultItems);
+            document.getElementById('modalDeleteBtn').addEventListener('click', closeModalAndRemove);
+
+            const soundBtn = document.getElementById('soundToggleBtn'); const soundIcon = document.getElementById('soundIcon');
+            soundBtn.addEventListener('click', () => {
+                isSoundEnabled = !isSoundEnabled;
+                if (isSoundEnabled) { soundIcon.className = 'fa-solid fa-volume-high w-5'; soundBtn.className = 'bg-slate-800 text-slate-300 p-2.5 rounded-xl'; initAudio(); }
+                else { soundIcon.className = 'fa-solid fa-volume-xmark w-5'; soundBtn.className = 'bg-slate-800 text-slate-500 p-2.5 rounded-xl'; }
+            });
+        });
+    </script>
+</body>
+</html>
